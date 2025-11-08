@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <title>DeepSeek 前端直连测试（纯前端）</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <style>
+    :root { --bg:#0f172a; --card:#121826; --muted:#94a3b8; --text:#e5e7eb; --accent:#3b82f6;}
+    *{box-sizing:border-box}
+    body{margin:0;background:#0b1020;color:var(--text);font-family:system-ui,Segoe UI,Roboto}
+    .wrap{max-width:960px;margin:0 auto;padding:24px}
+    .card{background:var(--card);border:1px solid rgba(148,163,184,.18);border-radius:16px;overflow:hidden}
+    .header{display:flex;gap:12px;align-items:center;padding:14px 16px;border-bottom:1px solid rgba(148,163,184,.18)}
+    .title{font-weight:700}
+    .cfg{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-left:auto}
+    .chat{height:60vh;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:12px}
+    .msg{max-width:80%;padding:12px 14px;border-radius:12px;white-space:pre-wrap;word-break:break-word;line-height:1.55}
+    .user{align-self:flex-end;background:#0b1220;border:1px solid rgba(148,163,184,.2)}
+    .bot{align-self:flex-start;background:rgba(59,130,246,.1);border:1px solid rgba(59,130,246,.35)}
+    .footer{display:flex;gap:10px;align-items:flex-end;padding:12px;border-top:1px solid rgba(148,163,184,.18)}
+    textarea{flex:1;min-height:60px;max-height:180px;resize:vertical;background:#0b1220;color:var(--text);
+      border:1px solid rgba(148,163,184,.25);border-radius:12px;padding:12px 14px;outline:none}
+    button{padding:12px 16px;border-radius:12px;border:1px solid rgba(59,130,246,.5);
+      background:linear-gradient(180deg,#1d4ed8,#1e40af);color:#fff;font-weight:700;cursor:pointer}
+    button:disabled{opacity:.6;cursor:not-allowed}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <div class="header">
+        <div class="title">DeepSeek 前端直连（测试用）</div>
+      </div>
+
+      <div id="chat" class="chat">
+        <div class="msg bot">输入问题，然后点击发送（如果出现 CORS 报错，我会告诉你如何解决）。</div>
+      </div>
+
+      <div class="footer">
+        <textarea id="input" placeholder="输入你的问题…"></textarea>
+        <button id="sendBtn">发送</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API_KEY = "sk-e072042a144f4af1894b14d134a1872b";
+    const BASE_URL = "https://api.deepseek.com/v1";
+    const MODEL    = "deepseek-chat";
+
+    const chat = document.getElementById('chat');
+    const input = document.getElementById('input');
+    const sendBtn = document.getElementById('sendBtn');
+
+    function add(text, role){
+      const div = document.createElement('div');
+      div.className = `msg ${role}`;
+      div.textContent = text;
+      chat.appendChild(div);
+      chat.scrollTop = chat.scrollHeight;
+      return div;
+    }
+
+    async function send(){
+      const prompt = input.value.trim();
+      if(!prompt) return;
+
+      input.value = '';
+      add(prompt, 'user');
+      const bot = add('…生成中', 'bot');
+      sendBtn.disabled = true;
+
+      try{
+        const resp = await fetch(`${BASE_URL}/chat/completions`, {
+          method:'POST',
+          headers:{
+            'Authorization': `Bearer ${API_KEY}`,
+            'Content-Type':'application/json'
+          },
+          body: JSON.stringify({
+            model: MODEL,
+            messages: [
+              { role: 'system', content: 'You are a helpful assistant.' },
+              { role: 'user', content: prompt }
+            ]
+          })
+        });
+
+        const data = await resp.json();
+        bot.textContent = data?.choices?.[0]?.message?.content ?? '(无内容返回)';
+      }catch(e){
+        bot.textContent = '❌ 出错：' + (e?.message || e);
+        console.log(e);
+      }finally{
+        sendBtn.disabled = false;
+      }
+    }
+
+    sendBtn.addEventListener('click', send);
+    input.addEventListener('keydown', e=>{
+      if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); send(); }
+    });
+  </script>
+</body>
+</html>
